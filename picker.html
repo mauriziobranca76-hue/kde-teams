@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Condividi schermo – Teams KDE</title>
+<style>
+  :root { --bg: #eff0f1; --panel: #fcfcfc; --text: #232627; --muted: #6b7278; --border: #d1d5d9; --accent: #5059c9; --accent-bg: rgba(80, 89, 201, .14); }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #202326; --panel: #2a2e32; --text: #fcfcfc; --muted: #a1a9b1; --border: #3d4349; --accent: #7f86e0; --accent-bg: rgba(127, 134, 224, .25); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px "Noto Sans", sans-serif; background: var(--bg); color: var(--text); }
+  main { padding: 14px 18px 76px; }
+  h2 { font-size: 14px; margin: 14px 0 8px; color: var(--muted); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .src { border: 2px solid var(--border); border-radius: 8px; padding: 8px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; text-align: left; }
+  .src:hover { border-color: var(--accent); }
+  .src.sel { border-color: var(--accent); background: var(--accent-bg); }
+  .src img { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #000; border-radius: 4px; display: block; }
+  .src span { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src span img { width: 16px; height: 16px; aspect-ratio: auto; background: none; flex: none; }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); border-top: 1px solid var(--border); padding: 10px 18px; display: flex; justify-content: flex-end; gap: 10px; }
+  button.btn { padding: 7px 18px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<main>
+  <h2>Schermi</h2>
+  <div class="grid" id="screens"></div>
+  <h2>Finestre</h2>
+  <div class="grid" id="windows"></div>
+</main>
+<footer>
+  <button class="btn" id="cancel">Annulla</button>
+  <button class="btn primary" id="share" disabled>Condividi</button>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+let chosen = null;
+$("cancel").onclick = () => window.pickerAPI.choose(null);
+$("share").onclick = () => chosen && window.pickerAPI.choose(chosen);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") window.pickerAPI.choose(null); });
+
+window.pickerAPI.onSources((sources) => {
+  for (const s of sources) {
+    const b = document.createElement("button");
+    b.className = "src";
+    b.title = s.name;
+    const img = document.createElement("img");
+    img.src = s.thumbnail;
+    const label = document.createElement("span");
+    if (s.icon) { const ic = document.createElement("img"); ic.src = s.icon; label.append(ic); }
+    label.append(document.createTextNode(s.name));
+    b.append(img, label);
+    b.onclick = () => {
+      document.querySelectorAll(".src.sel").forEach((x) => x.classList.remove("sel"));
+      b.classList.add("sel");
+      chosen = s.id;
+      $("share").disabled = false;
+    };
+    b.ondblclick = () => window.pickerAPI.choose(s.id);
+    $(s.id.startsWith("screen:") ? "screens" : "windows").append(b);
+  }
+  // un solo schermo: già selezionato
+  const screens = $("screens").querySelectorAll(".src");
+  if (screens.length === 1) screens[0].click();
+});
+</script>
+</body>
+</html>

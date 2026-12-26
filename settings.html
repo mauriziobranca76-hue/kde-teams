@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Impostazioni – Teams KDE</title>
+<style>
+  :root {
+    --bg: #eff0f1; --panel: #fcfcfc; --text: #232627; --muted: #6b7278; --border: #d1d5d9;
+    --accent: #5059c9; --accent-bg: rgba(80, 89, 201, .14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #202326; --panel: #2a2e32; --text: #fcfcfc; --muted: #a1a9b1; --border: #3d4349; --accent: #7f86e0; --accent-bg: rgba(127, 134, 224, .25); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px "Noto Sans", sans-serif; background: var(--bg); color: var(--text); }
+  main { padding: 16px 20px 80px; max-width: 820px; margin: 0 auto; }
+  h2 { font-size: 15px; margin: 22px 0 8px; }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 4px 0 10px; line-height: 1.45; }
+  label.row { display: flex; align-items: center; gap: 10px; padding: 5px 0; cursor: pointer; }
+  .num { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; margin-top: 6px; }
+  .num input { width: 110px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; text-align: right; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .tile { border: 2px solid transparent; border-radius: 8px; padding: 8px 4px 6px; text-align: center; cursor: pointer; background: transparent; color: inherit; font: inherit; }
+  .tile:hover { background: var(--accent-bg); }
+  .tile.sel { border-color: var(--accent); background: var(--accent-bg); }
+  .tile img { width: 48px; height: 48px; object-fit: contain; display: block; margin: 0 auto 6px; }
+  .tile span { display: block; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile span.theme { color: var(--muted); font-size: 10px; }
+  input[type=search] { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); margin: 6px 0 10px; }
+  #installed { max-height: 220px; overflow-y: auto; }
+  .warn { background: #fff4e5; color: #663c00; border: 1px solid #ffb74d; border-radius: 8px; padding: 10px 14px; margin-top: 16px; line-height: 1.5; }
+  @media (prefers-color-scheme: dark) { .warn { background: #3b2a12; color: #ffd8a8; border-color: #8a5a1c; } }
+  .warn code { font-size: 12px; }
+  a { color: var(--accent); cursor: pointer; }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); border-top: 1px solid var(--border); padding: 10px 20px; display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
+  footer .msg { margin-right: auto; color: var(--muted); }
+  button.btn { padding: 7px 18px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <div id="trayWarn" class="warn" hidden>
+    <b>Icona nella tray non disponibile.</b> Su GNOME serve l'estensione AppIndicator:
+    <code>sudo apt install gnome-shell-extension-appindicator</code>, poi esci e rientra nella sessione
+    e attivala nell'app "Estensioni". Fino ad allora il numero compare solo sul dock.
+  </div>
+
+  <h2>Stabilità e memoria</h2>
+  <section>
+    <label class="row"><input type="checkbox" id="wdEnabled"> Ricarica Teams quando usa troppa memoria</label>
+    <div class="hint">Teams web tende a occupare sempre più memoria nel corso della giornata. La ricarica libera la memoria
+      in pochi secondi senza rifare il login. <b>Non avviene mai durante una chiamata o riunione.</b>
+      Memoria attuale: <b id="mem">–</b> MB.</div>
+    <div class="num" id="wdOpts">
+      <span>Soglia: ricarica quando il PC è inattivo (MB)</span><input type="number" id="thresholdMB" min="512" step="256">
+      <span>Considera inattivo il PC dopo (minuti senza mouse e tastiera, o schermo bloccato)</span><input type="number" id="idleMinutes" min="1" max="240">
+      <span>Limite massimo: ricarica anche se stai usando il PC, purché Teams non sia la finestra attiva (MB)</span><input type="number" id="hardLimitMB" min="512" step="256">
+    </div>
+    <div class="num">
+      <span>Dopo una sospensione più lunga di (minuti) ricarica comunque Teams</span><input type="number" id="sleepMinutes" min="1">
+    </div>
+    <div class="hint" style="margin-top:12px">Sempre attivi: ricarica se la pagina si blocca o il suo processo termina, nuovo tentativo se il
+      caricamento fallisce, controllo dopo la ripresa dalla sospensione e al ritorno della rete.
+      Tutto viene registrato nel <a id="openLog">log</a>.</div>
+    <label class="row"><input type="checkbox" id="hwAccel"> Accelerazione hardware (GPU)</label>
+    <div class="hint">Se Teams si blocca spesso o mostra la finestra nera, prova a disattivarla. Serve il riavvio.</div>
+  </section>
+
+  <h2>Notifiche</h2>
+  <section>
+    <label class="row"><input type="checkbox" id="notifyFallback"> Se Teams non manda una notifica, avvisa comunque quando aumentano i messaggi non letti</label>
+    <div class="hint">La notifica di riserva dice solo quanti messaggi ci sono, senza il testo.</div>
+  </section>
+
+  <h2>Icona</h2>
+  <section>
+    <div class="hint">Icona della finestra, della barra delle applicazioni e della tray.</div>
+    <div class="grid" id="bundled"></div>
+    <div class="hint" style="margin-top:14px">Icone installate sul PC:</div>
+    <input type="search" id="filter" placeholder="Filtra per nome o tema (es. breeze, teams, chat)…">
+    <div class="grid" id="installed"></div>
+    <label class="row" style="margin-top:10px"><input type="checkbox" id="onlyNumber"> Nella tray mostra solo il numero quando ci sono messaggi non letti</label>
+  </section>
+
+  <h2>Comportamento</h2>
+  <section>
+    <label class="row"><input type="radio" name="close" value="minimize"> La X riduce a icona (resta nella barra/dock con numero e lampeggio)</label>
+    <label class="row"><input type="radio" name="close" value="tray"> La X nasconde nella tray</label>
+    <label class="row"><input type="checkbox" id="autostart"> Avvia all'accesso (ridotta a icona)</label>
+  </section>
+</main>
+<footer>
+  <span class="msg" id="msg"></span>
+  <button class="btn" id="restart" hidden>Riavvia ora</button>
+  <button class="btn" onclick="window.close()">Chiudi</button>
+  <button class="btn primary" id="save">Salva</button>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+let selected = null;
+
+function tile(icon, container) {
+  const b = document.createElement("button");
+  b.className = "tile";
+  b.title = icon.file;
+  const img = document.createElement("img");
+  const span = document.createElement("span");
+  span.textContent = icon.label;
+  b.append(img, span);
+  if (icon.theme) {
+    const t = document.createElement("span");
+    t.className = "theme";
+    t.textContent = icon.theme;
+    b.append(t);
+  }
+  b.onclick = () => {
+    document.querySelectorAll(".tile.sel").forEach((t) => t.classList.remove("sel"));
+    b.classList.add("sel");
+    selected = icon;
+  };
+  if ((state.config.customIcon && icon.file === state.config.iconSource) || (icon.isDefault && !state.config.customIcon)) { b.classList.add("sel"); selected = icon; }
+  container.append(b);
+  new IntersectionObserver(async (entries, obs) => {
+    if (!entries[0].isIntersecting) return;
+    obs.disconnect();
+    img.src = (await window.settingsAPI.iconData(icon.file)) || "";
+  }).observe(b);
+}
+
+function renderInstalled() {
+  const q = $("filter").value.trim().toLowerCase();
+  $("installed").textContent = "";
+  for (const icon of state.installed) {
+    if (!q || `${icon.label} ${icon.theme}`.toLowerCase().includes(q)) tile(icon, $("installed"));
+  }
+}
+
+async function rasterize(file) {
+  const url = await window.settingsAPI.iconData(file);
+  const img = new Image();
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  c.getContext("2d").drawImage(img, 0, 0, 256, 256);
+  return c.toDataURL("image/png");
+}
+
+async function init() {
+  state = await window.settingsAPI.get();
+  const cfg = state.config;
+  const wd = cfg.watchdog;
+  $("mem").textContent = state.memMB || "–";
+  $("wdEnabled").checked = wd.enabled;
+  $("thresholdMB").value = wd.thresholdMB;
+  $("hardLimitMB").value = wd.hardLimitMB;
+  $("idleMinutes").value = wd.idleMinutes;
+  $("sleepMinutes").value = wd.reloadAfterSleepMinutes;
+  $("hwAccel").checked = cfg.hardwareAcceleration;
+  $("notifyFallback").checked = cfg.notifyFallback;
+  $("onlyNumber").checked = cfg.onlyNumber;
+  $("autostart").checked = cfg.autostart;
+  $("openLog").onclick = () => window.settingsAPI.openLog();
+  const syncWd = () => { $("wdOpts").style.opacity = $("wdEnabled").checked ? 1 : .5; };
+  $("wdEnabled").onchange = syncWd;
+  syncWd();
+  document.querySelector(`input[name=close][value=${cfg.closeAction}]`).checked = true;
+  if (!state.trayAvailable) {
+    $("trayWarn").hidden = false;
+    const t = document.querySelector("input[name=close][value=tray]");
+    t.disabled = true;
+    t.parentElement.style.opacity = .5;
+    document.querySelector("input[name=close][value=minimize]").checked = true;
+  }
+  state.bundled.forEach((icon, i) => tile({ ...icon, isDefault: i === 0 }, $("bundled")));
+  renderInstalled();
+  $("filter").oninput = renderInstalled;
+}
+
+$("restart").onclick = () => window.settingsAPI.restart();
+
+$("save").onclick = async () => {
+  const threshold = +$("thresholdMB").value, hard = +$("hardLimitMB").value;
+  if (!(threshold >= 512)) { $("msg").textContent = "La soglia deve essere almeno 512 MB."; return; }
+  if (hard < threshold) { $("msg").textContent = "Il limite massimo deve essere maggiore o uguale alla soglia."; return; }
+  const cfg = {
+    onlyNumber: $("onlyNumber").checked,
+    autostart: $("autostart").checked,
+    notifyFallback: $("notifyFallback").checked,
+    hardwareAcceleration: $("hwAccel").checked,
+    closeAction: document.querySelector("input[name=close]:checked").value,
+    watchdog: {
+      enabled: $("wdEnabled").checked,
+      thresholdMB: threshold,
+      hardLimitMB: hard,
+      idleMinutes: +$("idleMinutes").value,
+      reloadAfterSleepMinutes: +$("sleepMinutes").value,
+    },
+  };
+  let icon;
+  try {
+    icon = !selected ? undefined
+      : selected.isDefault ? null
+      : state.config.customIcon && selected.file === state.config.iconSource ? undefined
+      : await rasterize(selected.file);
+    if (selected && !selected.isDefault) cfg.iconSource = selected.file;
+  } catch {
+    $("msg").textContent = "Impossibile leggere questa icona, scegline un'altra.";
+    return;
+  }
+  const res = await window.settingsAPI.save(cfg, icon);
+  state.config.customIcon = !!(selected && !selected.isDefault) || (state.config.customIcon && !selected);
+  if (cfg.iconSource) state.config.iconSource = cfg.iconSource;
+  if (res && res.restartNeeded) {
+    $("msg").textContent = "Salvate. L'accelerazione hardware cambia al prossimo avvio.";
+    $("restart").hidden = false;
+  } else {
+    $("msg").textContent = "Impostazioni salvate.";
+  }
+};
+
+init();
+</script>
+</body>
+</html>

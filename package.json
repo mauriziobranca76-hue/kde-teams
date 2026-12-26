@@ -1,0 +1,19 @@
+{
+  "name": "teams-kde",
+  "productName": "Teams KDE",
+  "version": "0.1.2",
+  "description": "Microsoft Teams web in una finestra Electron con contatore, tray, notifiche e recupero automatico (KDE e GNOME)",
+  "main": "main.js",
+  "desktopName": "teams-kde.desktop",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.5.0"
+  },
+  "dependencies": {
+    "dbus-next": "0.10.2"
+  },
+  "license": "MIT"
+}
